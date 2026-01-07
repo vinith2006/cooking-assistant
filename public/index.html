@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Cooking Chatbot</title>
+    <style>
+      :root {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        color: #2f2f2f;
+        background-color: #090909;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+        background: radial-gradient(circle at 10% 20%, rgba(255, 120, 69, 0.6), transparent 40%),
+          radial-gradient(circle at 90% 10%, rgba(255, 204, 0, 0.45), transparent 35%),
+          radial-gradient(circle at 30% 90%, rgba(255, 143, 179, 0.4), transparent 30%),
+          #050404;
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+      body::before,
+      body::after {
+        content: '';
+        position: absolute;
+        width: 700px;
+        height: 700px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(255, 177, 94, 0.35), transparent 65%);
+        filter: blur(60px);
+        animation: pulse 12s ease-in-out infinite;
+      }
+      body::before {
+        top: -200px;
+        left: -120px;
+      }
+      body::after {
+        bottom: -250px;
+        right: -180px;
+        animation-duration: 16s;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 0.7;
+        }
+        50% {
+          transform: scale(1.25);
+          opacity: 0.4;
+        }
+      }
+      .workspace {
+        width: min(1200px, 95vw);
+        height: min(820px, 92vh);
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        gap: 18px;
+        position: relative;
+      }
+      .info-panel {
+        background: rgba(25, 24, 28, 0.85);
+        border-radius: 26px;
+        padding: 28px;
+        color: #f7f7f7;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(12px);
+      }
+      .panel-header h1 {
+        margin: 0;
+        font-size: 1.9rem;
+      }
+      .panel-header p {
+        margin: 6px 0 0;
+        color: #d6d6d6;
+      }
+      .language-picker {
+        margin-top: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.9rem;
+        color: #cfcfcf;
+      }
+      .language-picker select {
+        flex: 1;
+        border-radius: 12px;
+        padding: 6px 10px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(0, 0, 0, 0.25);
+        color: #f7f7f7;
+        font-size: 0.95rem;
+        outline: none;
+      }
+      .panel-card {
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 20px;
+        padding: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .panel-card h2 {
+        margin: 0 0 10px;
+        font-size: 1.1rem;
+        letter-spacing: 0.02em;
+        color: #ffb347;
+      }
+      .panel-card ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        color: #c9c9c9;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 0.95rem;
+      }
+      .panel-card.tips p {
+        margin: 0;
+        line-height: 1.5;
+        color: #eaeaea;
+      }
+      .prompt-list li {
+        cursor: pointer;
+        padding: 8px 10px;
+        border-radius: 12px;
+        transition: background 0.2s ease;
+      }
+      .prompt-list li:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .chat-shell {
+        position: relative;
+        border-radius: 30px;
+        background: rgba(255, 255, 255, 0.95);
+        box-shadow: 0 35px 120px rgba(0, 0, 0, 0.55);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+      }
+      .chat-log {
+        flex: 1;
+        padding: 30px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        position: relative;
+        z-index: 1;
+      }
+      .message {
+        padding: 16px 20px;
+        border-radius: 18px;
+        max-width: 82%;
+        white-space: pre-wrap;
+        line-height: 1.6;
+        box-shadow: 0 10px 30px rgba(15, 21, 40, 0.12);
+      }
+      .message.user {
+        align-self: flex-end;
+        background: linear-gradient(135deg, #ffb347, #ff914d);
+        color: #fff;
+        border-bottom-right-radius: 4px;
+      }
+      .message.bot {
+        align-self: flex-start;
+        background: #f6f6f9;
+        border: 1px solid #ececf5;
+        border-bottom-left-radius: 4px;
+      }
+      form {
+        display: flex;
+        gap: 12px;
+        padding: 24px 28px 28px;
+        border-top: 1px solid rgba(240, 240, 240, 0.9);
+        background: rgba(255, 255, 255, 0.95);
+        position: relative;
+        z-index: 1;
+      }
+      form input {
+        flex: 1;
+        padding: 14px 16px;
+        border: 1px solid #dcdcdc;
+        border-radius: 12px;
+        font-size: 1rem;
+      }
+      form button {
+        background: #ff914d;
+        color: #fff;
+        border: none;
+        padding: 14px 26px;
+        border-radius: 12px;
+        font-size: 1rem;
+        cursor: pointer;
+        transition: transform 0.1s ease, box-shadow 0.1s ease;
+      }
+      form button:disabled {
+        background: #ffc09e;
+        cursor: not-allowed;
+      }
+      form button:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(255, 145, 77, 0.4);
+      }
+      @media (max-width: 1024px) {
+        .workspace {
+          grid-template-columns: 1fr;
+          height: auto;
+        }
+        .info-panel {
+          flex-direction: row;
+          flex-wrap: wrap;
+        }
+        .panel-card,
+        .panel-header {
+          flex: 1 1 240px;
+        }
+      }
+      @media (max-width: 640px) {
+        body {
+          padding: 10px;
+        }
+        .workspace {
+          width: 100%;
+          gap: 12px;
+        }
+        form {
+          flex-direction: column;
+        }
+        form button {
+          width: 100%;
+        }
+      }
+      .floating-icons {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .floating-icons span {
+        position: absolute;
+        font-size: 1.2rem;
+        opacity: 0.18;
+        color: #ff914d;
+        animation: drift 14s linear infinite;
+      }
+      .floating-icons span:nth-child(odd) {
+        color: #f05d23;
+      }
+      @keyframes drift {
+        0% {
+          transform: translateY(0) translateX(0) rotate(0deg);
+        }
+        50% {
+          transform: translateY(-30px) translateX(15px) rotate(8deg);
+        }
+        100% {
+          transform: translateY(0) translateX(0) rotate(0deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="workspace">
+      <aside class="info-panel">
+        <div class="panel-header">
+          <h1>Chef Lumi</h1>
+          <p id="tagline">Friendly pro-chef for recipes, substitutions, timers, and tips.</p>
+          <label class="language-picker" for="language-select">
+            <span>Language</span>
+            <select id="language-select" aria-label="Choose language">
+              <option value="en">English</option>
+              <option value="ta">தமிழ்</option>
+              <option value="tgl">Taglish</option>
+            </select>
+          </label>
+        </div>
+        <div class="panel-card">
+          <h2 id="kitchen-title">Kitchen Modes</h2>
+          <ul id="kitchen-list">
+            <li>🔁 Meal-prep (3 & 5 day planners)</li>
+            <li>⏱️ Timers & prep estimates</li>
+            <li>🌀 Beginner-friendly walkthroughs</li>
+            <li>🌱 Vegan | 🧀 Dairy-free | 🌾 GF | 🥓 Keto</li>
+          </ul>
+        </div>
+        <div class="panel-card">
+          <h2 id="prompts-title">Quick Prompts</h2>
+          <ul class="prompt-list" id="prompt-list">
+            <li>"Meal-prep plan for 3 days with snacks"</li>
+            <li>"What can I cook with salmon, miso, bok choy?"</li>
+            <li>"Convert this pasta bake to gluten-free"</li>
+            <li>"Give me storage tips for roasted veggies"</li>
+          </ul>
+        </div>
+        <div class="panel-card tips">
+          <h2 id="tip-title">Chef tip</h2>
+          <p id="tip-body">Layer seasoning in stages—marinade, mid-cook taste check, and finishing salt keep flavors balanced.</p>
+        </div>
+      </aside>
+      <section class="chat-shell">
+        <div class="floating-icons" aria-hidden="true">
+          <span style="top: 12%; left: 15%;">🥕</span>
+          <span style="top: 45%; left: 70%; animation-duration: 18s;">🍋</span>
+          <span style="top: 75%; left: 30%; animation-duration: 16s;">🌶️</span>
+        </div>
+        <div class="chat-log" id="chat-log">
+          <div class="message bot" id="intro-message">
+            Hi there! I’m ready to help with recipes, ingredient swaps, timers, meal prep plans, and quick cooking tips. What’s cooking today?
+          </div>
+        </div>
+        <form id="chat-form">
+          <input
+            type="text"
+            id="user-input"
+            placeholder="Ask for a recipe, substitutions, prep plan..."
+            required
+          />
+          <button type="submit" id="send-btn">Send</button>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      const form = document.getElementById('chat-form');
+      const input = document.getElementById('user-input');
+      const chatLog = document.getElementById('chat-log');
+      const sendBtn = document.getElementById('send-btn');
+      const promptList = document.getElementById('prompt-list');
+      const taglineEl = document.getElementById('tagline');
+      const kitchenTitleEl = document.getElementById('kitchen-title');
+      const kitchenListEl = document.getElementById('kitchen-list');
+      const promptsTitleEl = document.getElementById('prompts-title');
+      const tipTitleEl = document.getElementById('tip-title');
+      const tipBodyEl = document.getElementById('tip-body');
+      const introMessageEl = document.getElementById('intro-message');
+      const languageSelect = document.getElementById('language-select');
+
+      function appendMessage(role, text) {
+        const message = document.createElement('div');
+        message.classList.add('message', role);
+        message.textContent = text;
+        chatLog.appendChild(message);
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }
+
+      async function sendMessage(event) {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+
+        appendMessage('user', text);
+        input.value = '';
+        input.focus();
+
+        const lang = languageSelect.value;
+        const aiHint = translations[lang]?.aiHint || '';
+        const payload = aiHint ? `${aiHint}\n\n${text}` : text;
+
+        sendBtn.disabled = true;
+        appendMessage('bot', 'Thinking about the tastiest option for you...');
+        const loadingMessage = chatLog.lastElementChild;
+
+        try {
+          const response = await fetch('/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: payload }),
+          });
+
+          if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'Request failed.');
+          }
+
+          const data = await response.json();
+          loadingMessage.remove();
+          appendMessage('bot', data.reply);
+        } catch (error) {
+          loadingMessage.remove();
+          appendMessage('bot', `Oops! ${error.message}`);
+        } finally {
+          sendBtn.disabled = false;
+        }
+      }
+
+      form.addEventListener('submit', sendMessage);
+
+      if (promptList) {
+        promptList.addEventListener('click', (event) => {
+          const li = event.target.closest('li');
+          if (!li) return;
+          input.value = li.textContent;
+          input.focus();
+        });
+      }
+
+      const translations = {
+        en: {
+          tagline: 'Friendly pro-chef for recipes, substitutions, timers, and tips.',
+          kitchenTitle: 'Kitchen Modes',
+          kitchenList: [
+            '🔁 Meal-prep (3 & 5 day planners)',
+            '⏱️ Timers & prep estimates',
+            '🌀 Beginner-friendly walkthroughs',
+            '🌱 Vegan | 🧀 Dairy-free | 🌾 GF | 🥓 Keto',
+          ],
+          promptsTitle: 'Quick Prompts',
+          prompts: [
+            '"Meal-prep plan for 3 days with snacks"',
+            '"What can I cook with salmon, miso, bok choy?"',
+            '"Convert this pasta bake to gluten-free"',
+            '"Give me storage tips for roasted veggies"',
+          ],
+          tipTitle: 'Chef tip',
+          tipBody:
+            'Layer seasoning in stages—marinade, mid-cook taste check, and finishing salt keep flavors balanced.',
+          placeholder: 'Ask for a recipe, substitutions, prep plan...',
+          intro:
+            'Hi there! I’m ready to help with recipes, ingredient swaps, timers, meal prep plans, and quick cooking tips. What’s cooking today?',
+          send: 'Send',
+          aiHint: '',
+        },
+        ta: {
+          tagline: 'சமையல் குறிப்புகள், மாற்றுப்பொருட்கள், டைமர்கள் மற்றும் குறிப்புகளுக்கான நண்பன் செஃப்.',
+          kitchenTitle: 'சமையல் முறைகள்',
+          kitchenList: [
+            '🔁 உணவு தயாரிப்பு (3 & 5 நாள் திட்டங்கள்)',
+            '⏱️ டைமர்கள் & ஆயத்த நேர கணிப்புகள்',
+            '🌀 தொடக்கநிலையினருக்கான எளிய படிப்படிகள்',
+            '🌱 வீகன் | 🧀 பால் இல்லாது | 🌾 குளூட்டன்-இல்லை | 🥓 கீடோ',
+          ],
+          promptsTitle: 'விரைவு கேள்விகள்',
+          prompts: [
+            '"3 நாட்களுக்கான உணவு தயாரிப்பு திட்டம் மற்றும் சிற்றுண்டி"',
+            '"சால்மன், மீசோ, பாக் சாய் வைத்து என்ன சமைக்கலாம்?"',
+            '"இந்த பாஸ்டாவை குளூட்டன்-இல்லாமல் மாற்றுங்கள்"',
+            '"வறுத்த காய்கறிகளை எப்படி சேமிப்பது?"',
+          ],
+          tipTitle: 'செஃப் குறிப்பு',
+          tipBody:
+            'சுவை சமநிலைக்காக மாரிநேட், சமையல் நடுவில் சுவைத்தல், இறுதியில் உப்பு சேர்த்தல் போன்ற கட்டங்களில் சுவையூட்டலைச் செய்யுங்கள்.',
+          placeholder: 'ஒரு ரெசிபி, மாற்றுப்பொருள், அல்லது திட்டத்தை கேளுங்கள்...',
+          intro:
+            'வணக்கம்! ரெசிபிகள், மாற்றுப்பொருட்கள், டைமர்கள், மீல்-பிரெப் திட்டங்கள் மற்றும் விரைவான குறிப்புகளுக்கு உதவ நான் தயார். இன்று என்ன செய்யலாம்?',
+          send: 'அனுப்பு',
+          aiHint:
+            'Please answer entirely in Tamil (தமிழில்) using Tamil script. Even if the user mixes languages, translate and respond in fluent Tamil with friendly chef tone.',
+        },
+        tgl: {
+          tagline: 'Friendly pro-chef na handang tumulong sa recipes, substitutions, timers, at tips.',
+          kitchenTitle: 'Kitchen Modes',
+          kitchenList: [
+            '🔁 Meal-prep (plano para sa 3 at 5 araw)',
+            '⏱️ Timers at prep estimates',
+            '🌀 Walkthrough para sa beginners',
+            '🌱 Vegan | 🧀 Dairy-free | 🌾 GF | 🥓 Keto',
+          ],
+          promptsTitle: 'Mabilis na Prompts',
+          prompts: [
+            '"Meal-prep plan para sa 3 araw na may snacks"',
+            '"Ano ang lulutuin ko gamit ang salmon, miso, bok choy?"',
+            '"Gawin mong gluten-free ang pasta bake na ito"',
+            '"Bigyan mo ako ng storage tips para sa roasted veggies"',
+          ],
+          tipTitle: 'Chef tip',
+          tipBody:
+            'Lagyan ng lasa bawat yugto—marinade, tikim sa kalagitnaan, at finishing salt para balanseng lasa.',
+          placeholder: 'Magtanong tungkol sa recipe, substitutions, o prep plan...',
+          intro:
+            'Hi! Ready akong tumulong sa recipes, swaps, timers, meal-prep plans, at mabilis na kitchen tips. Ano ang lulutuin natin?',
+          send: 'Padala',
+          aiHint:
+            'Sagutin sa Taglish (halo ng Tagalog at English) gamit ang friendly na chef tone. Panatilihin ang instructions sa Taglish.',
+        },
+      };
+
+      function renderList(element, items) {
+        element.innerHTML = '';
+        items.forEach((text) => {
+          const li = document.createElement('li');
+          li.textContent = text;
+          element.appendChild(li);
+        });
+      }
+
+      function applyLanguage(lang) {
+        const t = translations[lang] || translations.en;
+        taglineEl.textContent = t.tagline;
+        kitchenTitleEl.textContent = t.kitchenTitle;
+        promptsTitleEl.textContent = t.promptsTitle;
+        tipTitleEl.textContent = t.tipTitle;
+        tipBodyEl.textContent = t.tipBody;
+        introMessageEl.textContent = t.intro;
+        input.placeholder = t.placeholder;
+        sendBtn.textContent = t.send;
+        renderList(kitchenListEl, t.kitchenList);
+        renderList(promptList, t.prompts);
+      }
+
+      const storedLang = localStorage.getItem('chef-lumi-lang') || 'en';
+      languageSelect.value = storedLang;
+      applyLanguage(storedLang);
+
+      languageSelect.addEventListener('change', (event) => {
+        const lang = event.target.value;
+        applyLanguage(lang);
+        localStorage.setItem('chef-lumi-lang', lang);
+      });
+    </script>
+  </body>
+</html>
+
